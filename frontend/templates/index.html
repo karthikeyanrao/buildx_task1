@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>buildX — Real-time Team Task Scheduler</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo-section">
+                <div class="logo-icon">X</div>
+                <div class="logo-text">
+                    <h1>buildX</h1>
+                    <p>Team Scheduler & Operations</p>
+                </div>
+            </div>
+            
+            <div class="status-bar">
+                <div id="wsIndicator" class="websocket-indicator disconnected">
+                    <div class="ping-dot"></div>
+                    <span id="wsStatusText">Syncing...</span>
+                </div>
+                <a href="http://localhost:8001/admin/" target="_blank" class="admin-link">
+                    🔑 Django Admin
+                </a>
+                <button id="themeToggleBtn" class="theme-toggle-btn" title="Toggle Theme" aria-label="Toggle Theme">
+                    <!-- Sun SVG (visible in dark theme) -->
+                    <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2"></path>
+                        <path d="M12 20v2"></path>
+                        <path d="M4.93 4.93l1.41 1.41"></path>
+                        <path d="M17.66 17.66l1.41 1.41"></path>
+                        <path d="M2 12h2"></path>
+                        <path d="M20 12h2"></path>
+                        <path d="M6.34 17.66l-1.41 1.41"></path>
+                        <path d="M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                    <!-- Moon SVG (visible in light theme) -->
+                    <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dashboard Filtering and Main Operations -->
+        <div class="dashboard-actions">
+            <div class="filter-bar">
+                <div class="search-wrapper">
+                    <input type="text" id="taskSearch" class="search-input" placeholder="Search tasks by title or details...">
+                </div>
+                
+                <div class="filter-group">
+                    <span class="filter-label">Priority:</span>
+                    <button class="filter-btn active" data-priority="">All</button>
+                    <button class="filter-btn" data-priority="Low">Low</button>
+                    <button class="filter-btn" data-priority="Medium">Medium</button>
+                    <button class="filter-btn" data-priority="High">High</button>
+                </div>
+            </div>
+            
+            <div class="action-buttons">
+                <button class="btn btn-secondary" onclick="openModal('registerModal')">
+                    👤 Add Member
+                </button>
+                <button class="btn" onclick="openModal('taskModal')">
+                    ➕ Create Task
+                </button>
+            </div>
+        </div>
+
+        <!-- Kanban Board -->
+        <div class="kanban-board">
+            <!-- Pending Column -->
+            <div class="kanban-column col-pending" id="col-Pending" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'Pending')" ondragleave="handleDragLeave(event)">
+                <div class="column-header">
+                    <div class="column-title-group">
+                        <div class="column-badge"></div>
+                        <h2 class="column-title">Pending</h2>
+                    </div>
+                    <span class="column-count" id="count-Pending">0</span>
+                </div>
+                <div class="task-list-container" id="list-Pending">
+                    <!-- Dynamic tasks cards -->
+                </div>
+            </div>
+
+            <!-- In Progress Column -->
+            <div class="kanban-column col-progress" id="col-In Progress" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'In Progress')" ondragleave="handleDragLeave(event)">
+                <div class="column-header">
+                    <div class="column-title-group">
+                        <div class="column-badge"></div>
+                        <h2 class="column-title">In Progress</h2>
+                    </div>
+                    <span class="column-count" id="count-InProgress">0</span>
+                </div>
+                <div class="task-list-container" id="list-InProgress">
+                    <!-- Dynamic tasks cards -->
+                </div>
+            </div>
+
+            <!-- Blocked Column -->
+            <div class="kanban-column col-blocked" id="col-Blocked" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'Blocked')" ondragleave="handleDragLeave(event)">
+                <div class="column-header">
+                    <div class="column-title-group">
+                        <div class="column-badge"></div>
+                        <h2 class="column-title">Blocked</h2>
+                    </div>
+                    <span class="column-count" id="count-Blocked">0</span>
+                </div>
+                <div class="task-list-container" id="list-Blocked">
+                    <!-- Dynamic tasks cards -->
+                </div>
+            </div>
+
+            <!-- Completed Column -->
+            <div class="kanban-column col-completed" id="col-Completed" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'Completed')" ondragleave="handleDragLeave(event)">
+                <div class="column-header">
+                    <div class="column-title-group">
+                        <div class="column-badge"></div>
+                        <h2 class="column-title">Completed</h2>
+                    </div>
+                    <span class="column-count" id="count-Completed">0</span>
+                </div>
+                <div class="task-list-container" id="list-Completed">
+                    <!-- Dynamic tasks cards -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Operations Feed & Workspace Identity -->
+        <div class="system-status-grid">
+            <div class="feed-section">
+                <div class="feed-header">
+                    <h3 class="feed-title">⚡ Live Activity Feed</h3>
+                    <span style="font-size: 0.75rem; color: #6b7280;">Real-time sync verified</span>
+                </div>
+                <div class="feed-container" id="activityFeed">
+                    <div class="feed-item" style="border-left-color: var(--color-primary);">
+                        <div class="feed-item-content">System loaded. Ready for team schedules.</div>
+                        <div class="feed-item-time">System</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="feed-section" style="border-left: 2px solid rgba(99, 102, 241, 0.1);">
+                <div class="feed-header">
+                    <h3 class="feed-title">👥 Workspace Directory</h3>
+                </div>
+                <div class="feed-container" id="membersList" style="max-height: 250px;">
+                    <!-- Registered team members will appear here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    
+    <!-- Register User Modal -->
+    <div id="registerModal" class="modal-overlay" onclick="closeModalOnOuterClick(event, 'registerModal')">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">👥 Add Team Member</h3>
+                <button class="close-modal-btn" onclick="closeModal('registerModal')">&times;</button>
+            </div>
+            <form id="registerForm" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label class="form-label" for="regUsername">Username</label>
+                    <input type="text" id="regUsername" class="form-control" placeholder="e.g. janesmith" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="regEmail">Email Address</label>
+                    <input type="email" id="regEmail" class="form-control" placeholder="e.g. jane@buildx.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="regPassword">Access Password</label>
+                    <input type="password" id="regPassword" class="form-control" placeholder="••••••••" required>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('registerModal')">Cancel</button>
+                    <button type="submit" class="btn">Register Member</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Task Modal -->
+    <div id="taskModal" class="modal-overlay" onclick="closeModalOnOuterClick(event, 'taskModal')">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="taskModalTitle">➕ Create Scheduler Task</h3>
+                <button class="close-modal-btn" onclick="closeModal('taskModal')">&times;</button>
+            </div>
+            <form id="taskForm" onsubmit="handleCreateTask(event)">
+                <input type="hidden" id="editTaskId">
+                <div class="form-group">
+                    <label class="form-label" for="taskTitle">Task Title</label>
+                    <input type="text" id="taskTitle" class="form-control" placeholder="e.g. Deploy staging database schema" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="taskDescription">Task Description / Notes</label>
+                    <textarea id="taskDescription" class="form-control" placeholder="Write operational scope, parameters, and deliverables..."></textarea>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="taskAssignee">Assignee</label>
+                        <select id="taskAssignee" class="form-control">
+                            <option value="Unassigned">Unassigned</option>
+                            <!-- Dynamic user lists populated from django server -->
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="taskPriority">Priority Level</label>
+                        <select id="taskPriority" class="form-control">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="taskStatus">Status Phase</label>
+                        <select id="taskStatus" class="form-control">
+                            <option value="Pending" selected>Pending</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Blocked">Blocked</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="taskDueDate">Target Due Date</label>
+                        <input type="datetime-local" id="taskDueDate" class="form-control">
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('taskModal')">Cancel</button>
+                    <button type="submit" class="btn" id="taskSubmitBtn">Schedule Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Environment Config Variables -->
+    <script>
+        window.FASTAPI_URL = "{{.FastApiUrl}}";
+        window.DJANGO_URL = "{{.DjangoUrl}}";
+        window.WS_URL = "{{.WsUrl}}";
+    </script>
+    <!-- Script Entrypoint -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
